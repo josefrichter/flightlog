@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flight Log</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+:root {
+  --bg: #f5f5f7;
+  --card: #ffffff;
+  --text: #1d1d1f;
+  --text2: #86868b;
+  --accent: #0071e3;
+  --accent2: #5e5ce6;
+  --border: #d2d2d7;
+  --radius: 16px;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Nav */
+nav {
+  position: sticky; top: 0; z-index: 1000;
+  background: rgba(245,245,247,0.8);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+}
+nav .nav-inner {
+  max-width: 1200px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 52px;
+}
+nav .logo { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+nav .logo span { color: var(--accent); }
+nav .nav-links { display: flex; gap: 24px; }
+nav .nav-links a {
+  font-size: 14px; color: var(--text2); text-decoration: none;
+  font-weight: 500; transition: color 0.2s;
+}
+nav .nav-links a:hover { color: var(--text); }
+
+/* Hero */
+.hero {
+  max-width: 1200px; margin: 0 auto;
+  padding: 60px 24px 40px;
+  text-align: center;
+}
+.hero h1 {
+  font-size: 48px; font-weight: 700; letter-spacing: -1.5px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+}
+.hero .subtitle {
+  font-size: 20px; color: var(--text2); font-weight: 400;
+  margin-bottom: 40px;
+}
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px; max-width: 900px; margin: 0 auto;
+}
+.stat-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 24px 16px; box-shadow: var(--shadow);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.stat-card .stat-value {
+  font-size: 36px; font-weight: 700; letter-spacing: -1px;
+  color: var(--text);
+}
+.stat-card .stat-label {
+  font-size: 13px; color: var(--text2); font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;
+}
+
+/* Sections */
+section { padding: 40px 24px; }
+.section-inner { max-width: 1200px; margin: 0 auto; }
+.section-title {
+  font-size: 32px; font-weight: 700; letter-spacing: -0.8px;
+  margin-bottom: 24px;
+}
+.section-subtitle {
+  font-size: 16px; color: var(--text2); margin-top: -16px; margin-bottom: 24px;
+}
+
+/* Map */
+#map-section { padding: 0 24px 40px; }
+#map-container {
+  max-width: 1200px; margin: 0 auto;
+  border-radius: var(--radius); overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  height: 520px;
+}
+#flight-map { height: 100%; width: 100%; background: #e8ecf1; }
+.leaflet-control-attribution { font-size: 10px !important; }
+
+/* Charts grid */
+.charts-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+}
+.chart-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 24px; box-shadow: var(--shadow);
+}
+.chart-card h3 {
+  font-size: 18px; font-weight: 600; margin-bottom: 16px;
+  letter-spacing: -0.3px;
+}
+.chart-card canvas { max-height: 280px; }
+
+/* Fun facts */
+.facts-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.fact-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 24px; box-shadow: var(--shadow);
+  display: flex; align-items: flex-start; gap: 16px;
+}
+.fact-icon {
+  font-size: 32px; flex-shrink: 0;
+  width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #f0f0f5, #e8e8ed);
+  border-radius: 14px;
+}
+.fact-content h4 { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.fact-content p { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+.fact-content .fact-sub { font-size: 13px; color: var(--text2); font-weight: 400; }
+
+/* Countries */
+.countries-grid {
+  display: flex; flex-wrap: wrap; gap: 10px;
+}
+.country-chip {
+  background: var(--card); border-radius: 100px;
+  padding: 8px 16px; font-size: 14px; font-weight: 500;
+  box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px;
+  transition: transform 0.15s;
+}
+.country-chip:hover { transform: scale(1.05); }
+.country-chip .flag { font-size: 20px; }
+.country-chip .count {
+  background: var(--bg); border-radius: 100px;
+  padding: 2px 8px; font-size: 12px; color: var(--text2);
+}
+
+/* Aircraft collection */
+.aircraft-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.aircraft-card {
+  background: var(--card); border-radius: 12px;
+  padding: 16px; box-shadow: var(--shadow);
+  text-align: center;
+}
+.aircraft-card .type { font-size: 16px; font-weight: 600; }
+.aircraft-card .count-badge {
+  display: inline-block; margin-top: 6px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: white; border-radius: 100px; padding: 2px 12px;
+  font-size: 13px; font-weight: 600;
+}
+
+/* Flights table */
+.table-controls {
+  display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.search-input {
+  flex: 1; min-width: 200px;
+  padding: 10px 16px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--card);
+  font-size: 15px; font-family: inherit; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,113,227,0.15);
+}
+.filter-select {
+  padding: 10px 16px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--card);
+  font-size: 14px; font-family: inherit; cursor: pointer; outline: none;
+}
+.flights-table-wrap {
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+}
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  padding: 14px 16px; text-align: left; font-size: 12px;
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text2); border-bottom: 1px solid var(--border);
+  cursor: pointer; user-select: none; white-space: nowrap;
+}
+thead th:hover { color: var(--text); }
+thead th.sorted { color: var(--accent); }
+tbody td {
+  padding: 12px 16px; font-size: 14px;
+  border-bottom: 1px solid #f0f0f2;
+}
+tbody tr { transition: background 0.15s; }
+tbody tr:hover { background: #fafafa; }
+tbody tr:last-child td { border-bottom: none; }
+.route-cell {
+  display: flex; align-items: center; gap: 8px; font-weight: 500;
+}
+.route-arrow { color: var(--text2); font-size: 12px; }
+.airline-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 600; background: #f0f0f5;
+}
+.pagination {
+  display: flex; justify-content: center; align-items: center;
+  gap: 8px; padding: 16px;
+}
+.pagination button {
+  padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--card); font-size: 14px; cursor: pointer;
+  font-family: inherit; transition: all 0.15s;
+}
+.pagination button:hover:not(:disabled) { background: var(--bg); }
+.pagination button:disabled { opacity: 0.4; cursor: default; }
+.pagination .page-info { font-size: 14px; color: var(--text2); }
+
+/* Year strip */
+.year-strip {
+  display: flex; gap: 4px; flex-wrap: wrap; align-items: flex-end;
+  height: 100px; padding: 16px 0;
+}
+.year-bar {
+  flex: 1; min-width: 24px; border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+  position: relative; cursor: pointer; transition: opacity 0.15s;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+.year-bar:hover { opacity: 0.8; }
+.year-bar .bar-label {
+  position: absolute; bottom: -20px; font-size: 10px; color: var(--text2);
+  white-space: nowrap; transform: rotate(-45deg); transform-origin: top left;
+}
+.year-bar .bar-count {
+  font-size: 10px; color: white; font-weight: 600; padding: 2px;
+}
+
+/* Footer */
+footer {
+  text-align: center; padding: 40px 24px;
+  color: var(--text2); font-size: 13px;
+  border-top: 1px solid var(--border);
+  margin-top: 40px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .hero h1 { font-size: 32px; }
+  .hero .subtitle { font-size: 16px; }
+  .stat-card .stat-value { font-size: 28px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  #map-container { height: 360px; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .section-title { font-size: 24px; }
+  nav .nav-links { display: none; }
+}
+
+/* Smooth animations */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-in { animation: fadeUp 0.6s ease-out forwards; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="logo">Flight<span>Log</span></div>
+    <div class="nav-links">
+      <a href="#hero-section">Overview</a>
+      <a href="#map-section">Map</a>
+      <a href="#charts-section">Stats</a>
+      <a href="#flights-section">Flights</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="hero-section">
+  <h1>My Flight Log</h1>
+  <p class="subtitle">Every flight, every route, every story.</p>
+  <div class="stats-grid" id="hero-stats"></div>
+</header>
+
+<section id="map-section">
+  <div class="section-inner">
+    <h2 class="section-title">Route Map</h2>
+    <p class="section-subtitle">All routes visualized on an interactive map</p>
+  </div>
+  <div id="map-container" style="max-width:1200px;margin:0 auto;">
+    <div id="flight-map"></div>
+  </div>
+</section>
+
+<section id="facts-section">
+  <div class="section-inner">
+    <h2 class="section-title">Highlights</h2>
+    <div class="facts-grid" id="fun-facts"></div>
+  </div>
+</section>
+
+<section id="countries-section">
+  <div class="section-inner">
+    <h2 class="section-title">Countries Visited</h2>
+    <p class="section-subtitle" id="countries-subtitle"></p>
+    <div class="countries-grid" id="countries-grid"></div>
+  </div>
+</section>
+
+<section id="charts-section">
+  <div class="section-inner">
+    <h2 class="section-title">Statistics</h2>
+    <div class="charts-grid">
+      <div class="chart-card"><h3>Flights by Year</h3><canvas id="chart-years"></canvas></div>
+      <div class="chart-card"><h3>Top Airlines</h3><canvas id="chart-airlines"></canvas></div>
+      <div class="chart-card"><h3>Top Airports</h3><canvas id="chart-airports"></canvas></div>
+      <div class="chart-card"><h3>Aircraft Types</h3><canvas id="chart-aircraft"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<section id="collection-section">
+  <div class="section-inner">
+    <h2 class="section-title">Aircraft Collection</h2>
+    <p class="section-subtitle">Every type of aircraft flown</p>
+    <div class="aircraft-grid" id="aircraft-grid"></div>
+  </div>
+</section>
+
+<section id="flights-section">
+  <div class="section-inner">
+    <h2 class="section-title">Flight Log</h2>
+    <div class="table-controls">
+      <input type="text" class="search-input" id="search" placeholder="Search flights...">
+      <select class="filter-select" id="filter-year"><option value="">All years</option></select>
+      <select class="filter-select" id="filter-airline"><option value="">All airlines</option></select>
+    </div>
+    <div class="flights-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="id">#</th>
+            <th data-sort="date">Date</th>
+            <th data-sort="route">Route</th>
+            <th data-sort="airline">Airline</th>
+            <th data-sort="aircraft">Aircraft</th>
+            <th data-sort="reg">Registration</th>
+            <th data-sort="distance">Distance</th>
+          </tr>
+        </thead>
+        <tbody id="flights-tbody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</section>
+
+<footer>
+  Built with data from 217 flights. Open this file in any browser — no server required.
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// ===================== FLIGHT DATA =====================
+const flights = [
+{id:1,date:null,from:"Brno",to:"Izmir",airline:"Aeroflot",aircraft:"Tu-154 B2",reg:"RA-85634"},
+{id:2,date:null,from:"Izmir",to:"Brno",airline:"Aeroflot",aircraft:"Tu-154 B2",reg:""},
+{id:3,date:null,from:"Brno",to:"Las Palmas",airline:"Fischer Air",aircraft:"B737-300",reg:"OK-FAN"},
+{id:4,date:null,from:"Las Palmas",to:"Brno",airline:"Fischer Air",aircraft:"B737-300",reg:"OK-FIT"},
+{id:5,date:null,from:"Prague",to:"Brussels",airline:"ČSA",aircraft:"B737-500",reg:""},
+{id:6,date:null,from:"Brussels",to:"Prague",airline:"SN Brussels",aircraft:"Avro 100",reg:"OO-DWK"},
+{id:7,date:"2004-06-14",from:"Prague",to:"Lisbon",airline:"SATA International",aircraft:"A310-300",reg:"CS-TGV"},
+{id:8,date:"2004-06-23",from:"Lisbon",to:"Prague",airline:"SATA International",aircraft:"A310-300",reg:"CS-TGV"},
+{id:9,date:"2004-10-07",from:"Prague",to:"London Stansted",airline:"easyJet",aircraft:"B737-300",reg:"G-ODUS"},
+{id:10,date:"2004-10-10",from:"London Stansted",to:"Prague",airline:"easyJet",aircraft:"B737-300",reg:"G-IGOX"},
+{id:11,date:"2006-09-06",from:"Prague",to:"London Gatwick",airline:"easyJet",aircraft:"A319",reg:"G-EZMS"},
+{id:12,date:"2006-09-06",from:"London Gatwick",to:"Cork",airline:"easyJet",aircraft:"A319",reg:"G-EZAO"},
+{id:13,date:"2006-09-16",from:"Shannon",to:"East Midlands",airline:"Ryanair",aircraft:"B737-800",reg:"EI-CST"},
+{id:14,date:"2006-09-16",from:"East Midlands",to:"Prague",airline:"easyJet",aircraft:"A319",reg:"G-EZAF"},
+{id:15,date:"2007-02-17",from:"Prague",to:"Zurich",airline:"Swiss",aircraft:"Avro 100",reg:"HB-IYT"},
+{id:16,date:"2007-02-17",from:"Zurich",to:"Barcelona",airline:"Swiss",aircraft:"A320",reg:"HB-IJL"},
+{id:17,date:"2007-02-21",from:"Barcelona",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320",reg:"D-AIQF"},
+{id:18,date:"2007-02-21",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A321",reg:"D-AIRB"},
+{id:19,date:"2007-06-09",from:"Prague",to:"Amsterdam",airline:"ČSA",aircraft:"A320",reg:"OK-GEA"},
+{id:20,date:"2007-06-13",from:"Amsterdam",to:"Prague",airline:"ČSA",aircraft:"A320",reg:"OK-MEI"},
+{id:21,date:"2007-10-27",from:"Prague",to:"Amsterdam",airline:"KLM",aircraft:"F100",reg:"PH-KLE"},
+{id:22,date:"2007-10-31",from:"Amsterdam",to:"Prague",airline:"ČSA",aircraft:"A320",reg:"OK-MEJ"},
+{id:23,date:"2008-05-08",from:"Prague",to:"Paris Orly",airline:"SkyEurope",aircraft:"B737-700",reg:"OM-NGP"},
+{id:24,date:"2008-05-12",from:"Paris Orly",to:"Prague",airline:"SkyEurope",aircraft:"B737-700",reg:"OM-NGA"},
+{id:25,date:"2008-09-20",from:"Prague",to:"Munich",airline:"Augsburg Airways",aircraft:"Dash 8-300",reg:"D-BEBA"},
+{id:26,date:"2008-09-20",from:"Munich",to:"Barcelona",airline:"Lufthansa",aircraft:"A321",reg:"D-AISE"},
+{id:27,date:"2008-09-24",from:"Barcelona",to:"Frankfurt",airline:"Lufthansa",aircraft:"A300",reg:"D-AIAT"},
+{id:28,date:"2008-09-24",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A321",reg:"D-AISO"},
+{id:29,date:"2011-10-31",from:"Brno",to:"London Stansted",airline:"Ryanair",aircraft:"B737-800",reg:"EI-ENR"},
+{id:30,date:"2011-11-05",from:"Paris CDG",to:"Prague",airline:"easyJet",aircraft:"A319",reg:"G-EZGL"},
+{id:31,date:"2012-09-03",from:"Prague",to:"Barcelona",airline:"Vueling",aircraft:"A320",reg:"EC-JGM"},
+{id:32,date:"2012-10-04",from:"Barcelona",to:"Prague",airline:"Wizz Air",aircraft:"A320",reg:"HA-LWL"},
+{id:33,date:"2013-04-12",from:"Prague",to:"Barcelona",airline:"Vueling",aircraft:"A320",reg:"EC-LVB"},
+{id:34,date:"2013-05-16",from:"Barcelona",to:"London Gatwick",airline:"Norwegian",aircraft:"B737-800",reg:"LN-DYI"},
+{id:35,date:"2013-05-22",from:"London City",to:"Basel",airline:"Swiss",aircraft:"Avro 100",reg:"HB-IYZ"},
+{id:36,date:"2013-05-22",from:"Basel",to:"Prague",airline:"Swiss",aircraft:"Avro 100",reg:"HB-IYR"},
+{id:37,date:"2013-05-29",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"B737-300",reg:"D-ABEK"},
+{id:38,date:"2013-05-29",from:"Frankfurt",to:"London City",airline:"Lufthansa",aircraft:"E190",reg:"D-AECG"},
+{id:39,date:null,from:"London Gatwick",to:"Berlin Schoenefeld",airline:"easyJet",aircraft:"A319",reg:""},
+{id:40,date:"2013-06-21",from:"Prague",to:"Paris CDG",airline:"easyJet",aircraft:"A319",reg:"G-EZGL"},
+{id:41,date:"2013-08-09",from:"Prague",to:"Paris CDG",airline:"easyJet",aircraft:"A319",reg:"G-EZGH"},
+{id:42,date:"2013-09-05",from:"Paris CDG",to:"Prague",airline:"ČSA",aircraft:"A320",reg:"OK-MEI"},
+{id:43,date:"2013-09-10",from:"Prague",to:"Paris CDG",airline:"ČSA",aircraft:"A320",reg:"OK-MEJ"},
+{id:44,date:"2013-10-14",from:"Paris CDG",to:"Prague",airline:"easyJet",aircraft:"A319",reg:"G-EZGD"},
+{id:45,date:"2014-01-26",from:"Vienna",to:"Paris CDG",airline:"Austrian",aircraft:"A320",reg:"OE-LBV"},
+{id:46,date:"2014-01-26",from:"Paris CDG",to:"Los Angeles",airline:"Air France",aircraft:"A380",reg:"F-HPJI"},
+{id:47,date:"2014-01-26",from:"Los Angeles",to:"San Francisco",airline:"Delta",aircraft:"E170",reg:"N619CZ"},
+{id:48,date:"2014-02-27",from:"San Francisco",to:"Amsterdam",airline:"KLM",aircraft:"MD-11",reg:"PH-KCD"},
+{id:49,date:"2014-02-28",from:"Amsterdam",to:"Vienna",airline:"KLM",aircraft:"B737-800",reg:"PH-BXC"},
+{id:50,date:"2014-08-13",from:"Paris Orly",to:"Prague",airline:"Transavia",aircraft:"B737-800",reg:"F-GZHJ"},
+{id:51,date:"2014-11-05",from:"Prague",to:"Paris Orly",airline:"Transavia",aircraft:"B737-800",reg:"F-GZHM"},
+{id:52,date:"2014-11-12",from:"Paris Orly",to:"Prague",airline:"Transavia",aircraft:"B737-800",reg:"F-GZHA"},
+{id:53,date:"2015-03-17",from:"Vienna",to:"New York JFK",airline:"Austrian",aircraft:"B767-300",reg:"OE-LAT"},
+{id:54,date:"2015-04-21",from:"New York JFK",to:"Vienna",airline:"Austrian",aircraft:"B777-200",reg:"OE-LPC"},
+{id:55,date:"2015-09-24",from:"Prague",to:"Thessaloniki",airline:"Travel Servis",aircraft:"B737-800",reg:"OK-TSJ"},
+{id:56,date:"2015-09-28",from:"Thessaloniki",to:"Prague",airline:"Travel Servis",aircraft:"B737-800",reg:"OK-TVK"},
+{id:57,date:"2016-01-28",from:"Vienna",to:"Marrakech",airline:"fly Niki",aircraft:"A320",reg:"OE-LEE"},
+{id:58,date:"2016-01-31",from:"Marrakech",to:"Vienna",airline:"fly Niki",aircraft:"A320",reg:"OE-LEU"},
+{id:59,date:"2016-05-19",from:"Prague",to:"Paris CDG",airline:"Vueling",aircraft:"A320",reg:"EC-LZZ"},
+{id:60,date:"2016-05-22",from:"Paris Orly",to:"Prague",airline:"Transavia",aircraft:"B737-800",reg:"F-GZHG"},
+{id:61,date:"2016-06-06",from:"Prague",to:"New York JFK",airline:"Delta",aircraft:"B767-400ER",reg:"N826MH"},
+{id:62,date:"2016-06-16",from:"New York LGA",to:"Miami",airline:"Delta",aircraft:"A319",reg:"N345NB"},
+{id:63,date:"2016-06-21",from:"Miami",to:"New York LGA",airline:"Delta",aircraft:"A319",reg:"N354NB"},
+{id:64,date:"2016-06-27",from:"New York JFK",to:"Prague",airline:"Delta",aircraft:"A330-300",reg:"N813NW"},
+{id:65,date:"2016-07-10",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A321",reg:"D-AIDI"},
+{id:66,date:"2016-07-10",from:"Frankfurt",to:"New York EWR",airline:"Lufthansa",aircraft:"B747-800",reg:"D-ABYD"},
+{id:67,date:"2016-07-20",from:"New York EWR",to:"Munich",airline:"Lufthansa",aircraft:"A340-600",reg:"D-AIHX"},
+{id:68,date:"2016-07-21",from:"Munich",to:"Prague",airline:"Lufthansa",aircraft:"E195",reg:"D-AEMB"},
+{id:69,date:"2016-09-09",from:"Prague",to:"Milan Malpensa",airline:"ČSA",aircraft:"A319",reg:"OK-NEN"},
+{id:70,date:"2016-09-11",from:"Milan Malpensa",to:"Prague",airline:"ČSA",aircraft:"A319",reg:"OK-NEN"},
+{id:71,date:"2016-09-28",from:"Brno",to:"London Luton",airline:"Wizz Air",aircraft:"A320",reg:"HA-LWO"},
+{id:72,date:"2016-10-01",from:"London Stansted",to:"Brno",airline:"Ryanair",aircraft:"B737-800",reg:"EI-DPJ"},
+{id:73,date:"2016-10-27",from:"Vienna",to:"Marrakech",airline:"fly Niki",aircraft:"A321",reg:"OE-LNZ"},
+{id:74,date:"2016-10-30",from:"Marrakech",to:"Vienna",airline:"fly Niki",aircraft:"A320",reg:"OE-LEL"},
+{id:75,date:"2016-11-07",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320",reg:"D-AIPZ"},
+{id:76,date:"2016-11-07",from:"Frankfurt",to:"New York JFK",airline:"Lufthansa",aircraft:"A330-300",reg:"D-AIKO"},
+{id:77,date:"2016-11-23",from:"New York JFK",to:"Munich",airline:"Lufthansa",aircraft:"A340-600",reg:"D-AIHW"},
+{id:78,date:"2016-11-24",from:"Munich",to:"Prague",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACKI"},
+{id:79,date:"2016-12-15",from:"Vienna",to:"Barcelona",airline:"fly Niki",aircraft:"A319",reg:"OE-LNE"},
+{id:80,date:"2016-12-18",from:"Barcelona",to:"Vienna",airline:"fly Niki",aircraft:"A320",reg:"OE-LEE"},
+{id:81,date:"2017-02-24",from:"Budapest",to:"Thessaloniki",airline:"Wizz Air",aircraft:"A321",reg:"HA-LXN"},
+{id:82,date:"2017-03-03",from:"Thessaloniki",to:"Budapest",airline:"Wizz Air",aircraft:"A321",reg:"HA-LXJ"},
+{id:83,date:"2017-03-24",from:"Brno",to:"London Luton",airline:"Wizz Air",aircraft:"A320",reg:"HA-LWX"},
+{id:84,date:"2017-03-27",from:"London Stansted",to:"Brno",airline:"Ryanair",aircraft:"B737-800",reg:"EI-FTY"},
+{id:85,date:"2018-03-19",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320neo",reg:"D-AINI"},
+{id:86,date:"2018-03-23",from:"Frankfurt",to:"Vienna",airline:"Austrian",aircraft:"A320",reg:"OE-LBR"},
+{id:87,date:"2018-03-23",from:"Vienna",to:"Prague",airline:"Austrian",aircraft:"Q400",reg:"OE-LGR"},
+{id:88,date:"2018-04-02",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320neo",reg:"D-AINI"},
+{id:89,date:"2018-04-06",from:"Frankfurt",to:"Thessaloniki",airline:"Aegean",aircraft:"A321",reg:"SX-DVO"},
+{id:90,date:"2018-04-09",from:"Thessaloniki",to:"Frankfurt",airline:"Aegean",aircraft:"A321",reg:"SX-DGQ"},
+{id:91,date:"2018-04-12",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A320",reg:"D-AIPP"},
+{id:92,date:"2018-04-16",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A321",reg:"D-AIDM"},
+{id:93,date:"2018-04-20",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A320",reg:"D-AIZY"},
+{id:94,date:"2018-04-23",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320",reg:"D-AIZY"},
+{id:95,date:"2018-04-27",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A321",reg:"D-AISG"},
+{id:96,date:"2018-05-07",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320",reg:"D-AIQU"},
+{id:97,date:"2018-05-11",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A320",reg:"D-AIPP"},
+{id:98,date:"2018-05-21",from:"Vienna",to:"Frankfurt",airline:"Austrian",aircraft:"A320",reg:"OE-LBT"},
+{id:99,date:"2018-05-25",from:"Frankfurt",to:"Vienna",airline:"Austrian",aircraft:"B767-300",reg:"OE-LAT"},
+{id:100,date:"2018-05-28",from:"Vienna",to:"Frankfurt",airline:"Austrian",aircraft:"A320",reg:"OE-LBU"},
+{id:101,date:"2018-05-31",from:"Frankfurt",to:"Alicante",airline:"Ryanair",aircraft:"B737-800",reg:"EI-FIF"},
+{id:102,date:"2018-06-04",from:"Alicante",to:"Frankfurt",airline:"Ryanair",aircraft:"B737-800",reg:"EI-EVN"},
+{id:103,date:"2018-06-08",from:"Frankfurt",to:"Vienna",airline:"Austrian",aircraft:"A320",reg:"OE-LBT"},
+{id:104,date:"2018-06-11",from:"Vienna",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320neo",reg:"D-AINJ"},
+{id:105,date:"2018-06-15",from:"Frankfurt",to:"Vienna",airline:"Austrian",aircraft:"E195",reg:"OE-LWB"},
+{id:106,date:"2018-06-25",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACND"},
+{id:107,date:"2018-06-28",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNH"},
+{id:108,date:"2018-07-02",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNF"},
+{id:109,date:"2018-07-05",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNU"},
+{id:110,date:"2018-07-23",from:"Thessaloniki",to:"Athens",airline:"Ryanair",aircraft:"B737-800",reg:"EI-DPB"},
+{id:111,date:"2018-07-25",from:"Athens",to:"Thessaloniki",airline:"Ryanair",aircraft:"B737-800",reg:"EI-DPB"},
+{id:112,date:"2018-10-08",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNX"},
+{id:113,date:"2018-10-11",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNG"},
+{id:114,date:"2018-10-22",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACKD"},
+{id:115,date:"2018-10-25",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACND"},
+{id:116,date:"2018-10-27",from:"Vienna",to:"Paris CDG",airline:"Level",aircraft:"A321",reg:"OE-LCR"},
+{id:117,date:"2018-10-30",from:"Paris CDG",to:"Vienna",airline:"Level",aircraft:"A321",reg:"OE-LCP"},
+{id:118,date:"2018-11-05",from:"Prague",to:"Frankfurt",airline:"Lufthansa",aircraft:"A321",reg:"D-AIRM"},
+{id:119,date:"2018-11-09",from:"Frankfurt",to:"Prague",airline:"Lufthansa",aircraft:"A319",reg:"D-AILN"},
+{id:120,date:"2018-11-12",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNF"},
+{id:121,date:"2018-11-15",from:"Frankfurt",to:"Madrid",airline:"Latam",aircraft:"B787-900",reg:"CC-BGH"},
+{id:122,date:"2018-11-19",from:"Madrid",to:"Frankfurt",airline:"Iberia",aircraft:"A319",reg:"EC-JDL"},
+{id:123,date:"2018-11-22",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECA"},
+{id:124,date:"2018-11-26",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNA"},
+{id:125,date:"2018-11-29",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECC"},
+{id:126,date:"2019-01-14",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"E190",reg:"D-AECE"},
+{id:127,date:"2019-01-17",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECG"},
+{id:128,date:"2019-01-21",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"E190",reg:"D-AECE"},
+{id:129,date:"2019-01-25",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECF"},
+{id:130,date:"2019-01-28",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNV"},
+{id:131,date:"2019-01-31",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECC"},
+{id:132,date:"2019-02-11",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNH"},
+{id:133,date:"2019-02-14",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECA"},
+{id:134,date:"2019-04-08",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNU"},
+{id:135,date:"2019-04-10",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNO"},
+{id:136,date:"2019-04-23",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNL"},
+{id:137,date:"2019-04-25",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNN"},
+{id:138,date:"2019-05-13",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNO"},
+{id:139,date:"2019-05-16",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNF"},
+{id:140,date:"2019-05-20",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNF"},
+{id:141,date:"2019-05-21",from:"Frankfurt",to:"Toulouse",airline:"Lufthansa",aircraft:"A320",reg:"D-AIZO"},
+{id:142,date:"2019-05-25",from:"Toulouse",to:"Frankfurt",airline:"Lufthansa",aircraft:"A320neo",reg:"D-AINF"},
+{id:143,date:"2019-05-25",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNB"},
+{id:144,date:"2019-06-10",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACND"},
+{id:145,date:"2019-06-13",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNW"},
+{id:146,date:"2019-07-01",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNF"},
+{id:147,date:"2019-07-04",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNM"},
+{id:148,date:"2019-07-10",from:"Vienna",to:"Thessaloniki",airline:"Wizz Air",aircraft:"A320",reg:"HA-LSB"},
+{id:149,date:"2019-07-15",from:"Thessaloniki",to:"Vienna",airline:"Wizz Air",aircraft:"A320",reg:"HA-LYQ"},
+{id:150,date:"2019-07-22",from:"Vienna",to:"Frankfurt",airline:"Lufthansa",aircraft:"A340-600",reg:"D-AIHC"},
+{id:151,date:"2019-07-26",from:"Frankfurt",to:"Zurich",airline:"Lufthansa",aircraft:"A320neo",reg:"D-AINB"},
+{id:152,date:"2019-07-26",from:"Zurich",to:"Vienna",airline:"Swiss",aircraft:"A220-300",reg:"HB-JCQ"},
+{id:153,date:"2019-08-12",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNB"},
+{id:154,date:"2019-08-15",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNB"},
+{id:155,date:"2019-08-21",from:"Vienna",to:"Thessaloniki",airline:"Wizz Air",aircraft:"A320",reg:"HA-LSB"},
+{id:156,date:"2019-08-30",from:"Thessaloniki",to:"Vienna",airline:"Wizz Air",aircraft:"A320",reg:"HA-LSB"},
+{id:157,date:"2019-09-02",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNG"},
+{id:158,date:"2019-09-05",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNE"},
+{id:159,date:"2019-09-23",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNM"},
+{id:160,date:"2019-09-26",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACKI"},
+{id:161,date:"2019-10-14",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNW"},
+{id:162,date:"2019-10-17",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACKC"},
+{id:163,date:"2019-11-04",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNB"},
+{id:164,date:"2019-11-07",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACKL"},
+{id:165,date:"2019-11-25",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACKF"},
+{id:166,date:"2019-11-28",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNO"},
+{id:167,date:"2019-12-12",from:"Vienna",to:"Barcelona",airline:"Vueling",aircraft:"A320",reg:"EC-MUM"},
+{id:168,date:"2019-12-15",from:"Barcelona",to:"Vienna",airline:"Eurowings",aircraft:"A320",reg:"OE-IQD"},
+{id:169,date:"2019-12-17",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"E190",reg:"D-AECB"},
+{id:170,date:"2019-12-19",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"CRJ900",reg:"D-ACNV"},
+{id:171,date:"2020-01-08",from:"Katowice",to:"Frankfurt",airline:"Lufthansa",aircraft:"E190",reg:"D-AECA"},
+{id:172,date:"2020-01-09",from:"Frankfurt",to:"Katowice",airline:"Lufthansa",aircraft:"E190",reg:"D-AECI"},
+{id:173,date:"2020-01-20",from:"Krakow",to:"Frankfurt",airline:"Lufthansa",aircraft:"A319",reg:"D-AILI"},
+{id:174,date:"2020-01-23",from:"Frankfurt",to:"Krakow",airline:"Lufthansa",aircraft:"A320",reg:"D-AIWJ"},
+{id:175,date:"2020-02-05",from:"Vienna",to:"Rome Fiumicino",airline:"Wizz Air",aircraft:"A321",reg:"HA-LTI"},
+{id:176,date:"2020-02-09",from:"Rome Fiumicino",to:"Vienna",airline:"Wizz Air",aircraft:"A321",reg:"HA-LTG"},
+{id:177,date:"2021-08-29",from:"Vienna",to:"Valencia",airline:"Wizz Air",aircraft:"A321",reg:""},
+{id:178,date:"2021-08-31",from:"Valencia",to:"Vienna",airline:"Ryanair",aircraft:"B737",reg:"SP-RSZ"},
+{id:179,date:"2021-09-17",from:"Katowice",to:"Bristol",airline:"Wizz Air",aircraft:"A321",reg:""},
+{id:180,date:"2021-09-21",from:"Birmingham",to:"Katowice",airline:"Ryanair",aircraft:"B737",reg:""},
+{id:181,date:"2022-08-30",from:"Katowice",to:"London Stansted",airline:"Ryanair",aircraft:"B737",reg:"EI-EPC"},
+{id:182,date:"2022-09-01",from:"London Stansted",to:"Katowice",airline:"Ryanair",aircraft:"B737",reg:"9H-QBD"},
+{id:183,date:"2023-01-25",from:"Prague",to:"Milan Bergamo",airline:"Ryanair",aircraft:"B737",reg:"9H-QAN"},
+{id:184,date:"2023-01-25",from:"Milan Bergamo",to:"Palermo",airline:"Ryanair",aircraft:"B737 Max",reg:"9H-VUD"},
+{id:185,date:"2023-01-29",from:"Palermo",to:"Milan Malpensa",airline:"Wizz Air",aircraft:"A321neo",reg:"9H-WAB"},
+{id:186,date:"2023-01-29",from:"Milan Malpensa",to:"Prague",airline:"easyJet",aircraft:"A320",reg:"OE-IVB"},
+{id:187,date:"2023-03-29",from:"Vienna",to:"Helsinki",airline:"Finnair",aircraft:"A321",reg:"OH-LZT"},
+{id:188,date:"2023-03-30",from:"Helsinki",to:"New York JFK",airline:"Finnair",aircraft:"A330-300",reg:"OH-LTU"},
+{id:189,date:"2023-04-04",from:"New York JFK",to:"Helsinki",airline:"Finnair",aircraft:"A330-300",reg:"OH-LTM"},
+{id:190,date:"2023-04-05",from:"Helsinki",to:"Vienna",airline:"Finnair",aircraft:"A321",reg:"OH-LZP"},
+{id:191,date:"2023-08-06",from:"Vienna",to:"Barcelona",airline:"Vueling",aircraft:"A320",reg:"EC-KDX"},
+{id:192,date:"2023-08-11",from:"Barcelona",to:"Vienna",airline:"Ryanair",aircraft:"A320",reg:"9H-LMI"},
+{id:193,date:"2024-02-29",from:"Vienna",to:"Istanbul",airline:"Turkish",aircraft:"A350-900",reg:"TC-LGG"},
+{id:194,date:"2024-03-04",from:"Istanbul",to:"Vienna",airline:"Turkish",aircraft:"A321",reg:"TC-JRV"},
+{id:195,date:"2024-03-29",from:"Brno",to:"London Stansted",airline:"Ryanair",aircraft:"B737-800",reg:"EI-EBV"},
+{id:196,date:"2024-04-01",from:"London Stansted",to:"Prague",airline:"Ryanair",aircraft:"B737-800",reg:"SP-RSQ"},
+{id:197,date:"2024-06-04",from:"Ostrava",to:"Warsaw",airline:"LOT",aircraft:"E175",reg:"SP-LIN"},
+{id:198,date:"2024-06-04",from:"Warsaw",to:"Paris CDG",airline:"LOT",aircraft:"B737 Max",reg:"SP-LVB"},
+{id:199,date:"2024-06-09",from:"Paris CDG",to:"Warsaw",airline:"LOT",aircraft:"B737-800",reg:"SP-LWA"},
+{id:200,date:"2024-06-09",from:"Warsaw",to:"Ostrava",airline:"LOT",aircraft:"E170",reg:"SP-LDK"},
+{id:201,date:"2024-07-31",from:"Vienna",to:"Barcelona",airline:"Wizz Air",aircraft:"A321neo",reg:"9H-WBZ"},
+{id:202,date:"2024-08-05",from:"Barcelona",to:"Vienna",airline:"Wizz Air",aircraft:"A321neo",reg:"9H-WDI"},
+{id:203,date:"2024-12-16",from:"Ostrava",to:"Warsaw",airline:"LOT",aircraft:"E175",reg:"SP-LIB"},
+{id:204,date:"2024-12-16",from:"Warsaw",to:"Amsterdam",airline:"LOT",aircraft:"E195",reg:"SP-LEB"},
+{id:205,date:"2025-01-06",from:"Amsterdam",to:"Prague",airline:"easyJet",aircraft:"A319",reg:"OE-LQS"},
+{id:206,date:"2025-03-17",from:"Vienna",to:"Amsterdam",airline:"KLM",aircraft:"B737-800",reg:"PH-BXC"},
+{id:207,date:"2025-03-17",from:"Amsterdam",to:"New York JFK",airline:"KLM",aircraft:"B787-1000",reg:"PH-BKO"},
+{id:208,date:"2025-03-24",from:"New York JFK",to:"Amsterdam",airline:"KLM",aircraft:"B787-900",reg:"PH-BHO"},
+{id:209,date:"2025-03-25",from:"Amsterdam",to:"Vienna",airline:"KLM",aircraft:"B737-800",reg:"PH-BXC"},
+{id:210,date:"2025-07-08",from:"Vienna",to:"Palma de Mallorca",airline:"Ryanair",aircraft:"B737-800",reg:"9H-QCW"},
+{id:211,date:"2025-07-13",from:"Palma de Mallorca",to:"Vienna",airline:"Ryanair",aircraft:"B737 Max",reg:"9H-VUN"},
+{id:212,date:"2025-07-30",from:"Bratislava",to:"Alghero",airline:"Ryanair",aircraft:"B737-800",reg:"SP-RSM"},
+{id:213,date:"2025-08-08",from:"Alghero",to:"Bratislava",airline:"Ryanair",aircraft:"B737-800",reg:"9H-QBR"},
+{id:214,date:"2025-11-14",from:"Prague",to:"Tirana",airline:"Ryanair",aircraft:"B737-800",reg:"SP-RSN"},
+{id:215,date:"2025-11-17",from:"Tirana",to:"Prague",airline:"Ryanair",aircraft:"B737-800",reg:"SP-RSN"},
+{id:216,date:"2025-12-30",from:"Bratislava",to:"Rome Ciampino",airline:"Ryanair",aircraft:"B737 Max",reg:"EI-IJM"},
+{id:217,date:"2026-01-02",from:"Rome Ciampino",to:"Bratislava",airline:"Ryanair",aircraft:"B737-800",reg:"SP-RSS"},
+];
+
+// ===================== AIRPORT DATABASE =====================
+const airports = {
+"Brno":{lat:49.1513,lng:16.6944,country:"Czech Republic",code:"BRQ",flag:"🇨🇿"},
+"Izmir":{lat:38.2924,lng:27.157,country:"Turkey",code:"ADB",flag:"🇹🇷"},
+"Las Palmas":{lat:27.9319,lng:-15.3866,country:"Spain",code:"LPA",flag:"🇪🇸"},
+"Prague":{lat:50.1008,lng:14.26,country:"Czech Republic",code:"PRG",flag:"🇨🇿"},
+"Brussels":{lat:50.9014,lng:4.4844,country:"Belgium",code:"BRU",flag:"🇧🇪"},
+"Lisbon":{lat:38.7813,lng:-9.1359,country:"Portugal",code:"LIS",flag:"🇵🇹"},
+"London Stansted":{lat:51.885,lng:0.235,country:"United Kingdom",code:"STN",flag:"🇬🇧"},
+"London Gatwick":{lat:51.1537,lng:-0.1821,country:"United Kingdom",code:"LGW",flag:"🇬🇧"},
+"Cork":{lat:51.8413,lng:-8.4911,country:"Ireland",code:"ORK",flag:"🇮🇪"},
+"Shannon":{lat:52.702,lng:-8.9248,country:"Ireland",code:"SNN",flag:"🇮🇪"},
+"East Midlands":{lat:52.8311,lng:-1.3281,country:"United Kingdom",code:"EMA",flag:"🇬🇧"},
+"Zurich":{lat:47.4647,lng:8.5492,country:"Switzerland",code:"ZRH",flag:"🇨🇭"},
+"Barcelona":{lat:41.2971,lng:2.0785,country:"Spain",code:"BCN",flag:"🇪🇸"},
+"Frankfurt":{lat:50.0333,lng:8.5706,country:"Germany",code:"FRA",flag:"🇩🇪"},
+"Amsterdam":{lat:52.3086,lng:4.7639,country:"Netherlands",code:"AMS",flag:"🇳🇱"},
+"Paris Orly":{lat:48.7233,lng:2.3794,country:"France",code:"ORY",flag:"🇫🇷"},
+"Munich":{lat:48.3538,lng:11.775,country:"Germany",code:"MUC",flag:"🇩🇪"},
+"Paris CDG":{lat:49.0097,lng:2.5479,country:"France",code:"CDG",flag:"🇫🇷"},
+"London City":{lat:51.5053,lng:0.0553,country:"United Kingdom",code:"LCY",flag:"🇬🇧"},
+"Basel":{lat:47.5896,lng:7.5299,country:"Switzerland",code:"BSL",flag:"🇨🇭"},
+"Berlin Schoenefeld":{lat:52.38,lng:13.5225,country:"Germany",code:"SXF",flag:"🇩🇪"},
+"Vienna":{lat:48.1103,lng:16.5697,country:"Austria",code:"VIE",flag:"🇦🇹"},
+"Los Angeles":{lat:33.9425,lng:-118.408,country:"United States",code:"LAX",flag:"🇺🇸"},
+"San Francisco":{lat:37.6213,lng:-122.379,country:"United States",code:"SFO",flag:"🇺🇸"},
+"New York JFK":{lat:40.6413,lng:-73.7781,country:"United States",code:"JFK",flag:"🇺🇸"},
+"Thessaloniki":{lat:40.5197,lng:22.9709,country:"Greece",code:"SKG",flag:"🇬🇷"},
+"Marrakech":{lat:31.6069,lng:-8.0363,country:"Morocco",code:"RAK",flag:"🇲🇦"},
+"New York LGA":{lat:40.7772,lng:-73.8726,country:"United States",code:"LGA",flag:"🇺🇸"},
+"Miami":{lat:25.7959,lng:-80.287,country:"United States",code:"MIA",flag:"🇺🇸"},
+"New York EWR":{lat:40.6895,lng:-74.1745,country:"United States",code:"EWR",flag:"🇺🇸"},
+"Milan Malpensa":{lat:45.63,lng:8.7231,country:"Italy",code:"MXP",flag:"🇮🇹"},
+"London Luton":{lat:51.8747,lng:-0.3683,country:"United Kingdom",code:"LTN",flag:"🇬🇧"},
+"Madrid":{lat:40.4936,lng:-3.5668,country:"Spain",code:"MAD",flag:"🇪🇸"},
+"Alicante":{lat:38.2822,lng:-0.5582,country:"Spain",code:"ALC",flag:"🇪🇸"},
+"Toulouse":{lat:43.6291,lng:1.3638,country:"France",code:"TLS",flag:"🇫🇷"},
+"Katowice":{lat:50.4743,lng:19.08,country:"Poland",code:"KTW",flag:"🇵🇱"},
+"Athens":{lat:37.9364,lng:23.9445,country:"Greece",code:"ATH",flag:"🇬🇷"},
+"Krakow":{lat:50.0777,lng:19.7848,country:"Poland",code:"KRK",flag:"🇵🇱"},
+"Rome Fiumicino":{lat:41.8003,lng:12.2389,country:"Italy",code:"FCO",flag:"🇮🇹"},
+"Valencia":{lat:39.4893,lng:-0.4816,country:"Spain",code:"VLC",flag:"🇪🇸"},
+"Bristol":{lat:51.3827,lng:-2.719,country:"United Kingdom",code:"BRS",flag:"🇬🇧"},
+"Birmingham":{lat:52.4539,lng:-1.748,country:"United Kingdom",code:"BHX",flag:"🇬🇧"},
+"Milan Bergamo":{lat:45.6739,lng:9.7042,country:"Italy",code:"BGY",flag:"🇮🇹"},
+"Palermo":{lat:38.176,lng:13.091,country:"Italy",code:"PMO",flag:"🇮🇹"},
+"Helsinki":{lat:60.3172,lng:24.9633,country:"Finland",code:"HEL",flag:"🇫🇮"},
+"Istanbul":{lat:41.2753,lng:28.7519,country:"Turkey",code:"IST",flag:"🇹🇷"},
+"Warsaw":{lat:52.1657,lng:20.9671,country:"Poland",code:"WAW",flag:"🇵🇱"},
+"Ostrava":{lat:49.6963,lng:18.1111,country:"Czech Republic",code:"OSR",flag:"🇨🇿"},
+"Palma de Mallorca":{lat:39.5517,lng:2.7388,country:"Spain",code:"PMI",flag:"🇪🇸"},
+"Bratislava":{lat:48.1702,lng:17.2127,country:"Slovakia",code:"BTS",flag:"🇸🇰"},
+"Alghero":{lat:40.6321,lng:8.2908,country:"Italy",code:"AHO",flag:"🇮🇹"},
+"Tirana":{lat:41.4147,lng:19.7206,country:"Albania",code:"TIA",flag:"🇦🇱"},
+"Rome Ciampino":{lat:41.7994,lng:12.5949,country:"Italy",code:"CIA",flag:"🇮🇹"},
+"Budapest":{lat:47.4298,lng:19.2611,country:"Hungary",code:"BUD",flag:"🇭🇺"},
+};
+
+// ===================== UTILITIES =====================
+function haversine(lat1,lon1,lat2,lon2) {
+  const R = 6371;
+  const dLat = (lat2-lat1)*Math.PI/180;
+  const dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)*Math.sin(dLat/2) +
+    Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*
+    Math.sin(dLon/2)*Math.sin(dLon/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function getDistance(f) {
+  const a = airports[f.from], b = airports[f.to];
+  if (!a || !b) return 0;
+  return haversine(a.lat,a.lng,b.lat,b.lng);
+}
+
+function greatCirclePoints(lat1,lng1,lat2,lng2,n=50) {
+  const toRad = d => d*Math.PI/180;
+  const toDeg = r => r*180/Math.PI;
+  const p1 = {lat:toRad(lat1),lng:toRad(lng1)};
+  const p2 = {lat:toRad(lat2),lng:toRad(lng2)};
+  const d = 2*Math.asin(Math.sqrt(
+    Math.pow(Math.sin((p1.lat-p2.lat)/2),2)+
+    Math.cos(p1.lat)*Math.cos(p2.lat)*Math.pow(Math.sin((p1.lng-p2.lng)/2),2)
+  ));
+  if (d < 0.0001) return [[lat1,lng1],[lat2,lng2]];
+  const pts = [];
+  for (let i=0;i<=n;i++) {
+    const f=i/n;
+    const A=Math.sin((1-f)*d)/Math.sin(d);
+    const B=Math.sin(f*d)/Math.sin(d);
+    const x=A*Math.cos(p1.lat)*Math.cos(p1.lng)+B*Math.cos(p2.lat)*Math.cos(p2.lng);
+    const y=A*Math.cos(p1.lat)*Math.sin(p1.lng)+B*Math.cos(p2.lat)*Math.sin(p2.lng);
+    const z=A*Math.sin(p1.lat)+B*Math.sin(p2.lat);
+    pts.push([toDeg(Math.atan2(z,Math.sqrt(x*x+y*y))),toDeg(Math.atan2(y,x))]);
+  }
+  return pts;
+}
+
+function formatNum(n) {
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function formatDate(d) {
+  if (!d) return "Unknown";
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+}
+
+function getYear(d) {
+  if (!d) return null;
+  return new Date(d).getFullYear();
+}
+
+function count(arr) {
+  const m = {};
+  arr.forEach(v => { if(v) m[v]=(m[v]||0)+1; });
+  return Object.entries(m).sort((a,b) => b[1]-a[1]);
+}
+
+// ===================== COMPUTE STATS =====================
+let totalDistance = 0;
+flights.forEach(f => { f.distance = getDistance(f); totalDistance += f.distance; });
+
+const allAirports = {};
+flights.forEach(f => {
+  [f.from, f.to].forEach(a => { allAirports[a] = (allAirports[a]||0)+1; });
+});
+
+const countriesVisited = {};
+flights.forEach(f => {
+  [f.from, f.to].forEach(a => {
+    const ap = airports[a];
+    if (ap) {
+      if (!countriesVisited[ap.country]) countriesVisited[ap.country] = {count:0,flag:ap.flag};
+      countriesVisited[ap.country].count++;
+    }
+  });
+});
+
+const uniqueAirlines = count(flights.map(f => f.airline));
+const uniqueAircraft = count(flights.map(f => f.aircraft));
+const airportCounts = count(Object.keys(allAirports).flatMap(a => Array(allAirports[a]).fill(a)));
+const yearCounts = count(flights.map(f => getYear(f.date)).filter(Boolean));
+yearCounts.sort((a,b) => a[0]-b[0]);
+
+const uniqueRegs = new Set(flights.map(f=>f.reg).filter(r=>r&&r!=='?'));
+const uniqueAirportCount = Object.keys(allAirports).length;
+
+// Busiest year
+const busiestYear = yearCounts.reduce((a,b)=>b[1]>a[1]?b:a, ['',0]);
+
+// Longest flight
+const longestFlight = flights.reduce((a,b) => b.distance>a.distance?b:a, flights[0]);
+
+// Most frequent route
+const routeCounts = {};
+flights.forEach(f => {
+  const r = [f.from,f.to].sort().join(' — ');
+  routeCounts[r] = (routeCounts[r]||0)+1;
+});
+const topRoute = Object.entries(routeCounts).sort((a,b)=>b[1]-a[1])[0];
+
+// Estimated flight time (hours)
+const totalHours = flights.reduce((sum,f) => {
+  const isTurbo = /Q400|Dash|ATR/i.test(f.aircraft);
+  return sum + f.distance/(isTurbo ? 500 : 830);
+}, 0);
+
+// ===================== RENDER HERO STATS =====================
+document.getElementById('hero-stats').innerHTML = [
+  {v:flights.length, l:'Flights'},
+  {v:formatNum(Math.round(totalDistance))+' km', l:'Distance'},
+  {v:Object.keys(countriesVisited).length, l:'Countries'},
+  {v:uniqueAirlines.length, l:'Airlines'},
+  {v:uniqueAirportCount, l:'Airports'},
+].map(s => `<div class="stat-card"><div class="stat-value">${s.v}</div><div class="stat-label">${s.l}</div></div>`).join('');
+
+// ===================== RENDER MAP =====================
+const map = L.map('flight-map', {zoomControl:true, scrollWheelZoom:true}).setView([48,10],4);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution:'&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://osm.org/copyright">OSM</a>',
+  maxZoom:18
+}).addTo(map);
+
+// Draw routes
+const routeSet = new Set();
+const routeColors = ['#0071e3','#5e5ce6','#bf5af2','#ff375f','#ff9f0a','#30d158','#64d2ff','#ac8e68'];
+let colorIdx = 0;
+flights.forEach(f => {
+  const a = airports[f.from], b = airports[f.to];
+  if (!a || !b) return;
+  const key = [f.from,f.to].sort().join('|');
+  if (routeSet.has(key)) return;
+  routeSet.add(key);
+  const pts = greatCirclePoints(a.lat,a.lng,b.lat,b.lng,40);
+  const color = routeColors[colorIdx++ % routeColors.length];
+  L.polyline(pts, {
+    color: color, weight: 1.5, opacity: 0.5,
+    smoothFactor: 1
+  }).addTo(map);
+});
+
+// Draw airport markers
+const sortedAirports = Object.entries(allAirports).sort((a,b)=>b[1]-a[1]);
+sortedAirports.forEach(([name, cnt]) => {
+  const ap = airports[name];
+  if (!ap) return;
+  const r = Math.max(3, Math.min(12, Math.sqrt(cnt)*2.5));
+  L.circleMarker([ap.lat,ap.lng], {
+    radius: r, fillColor: '#0071e3', fillOpacity: 0.7,
+    color: '#fff', weight: 1.5
+  }).bindTooltip(`<strong>${name}</strong> (${ap.code})<br>${cnt} flights`, {
+    className: 'custom-tooltip'
+  }).addTo(map);
+});
+
+// ===================== RENDER FUN FACTS =====================
+const earthCircum = 40075;
+const moonDist = 384400;
+document.getElementById('fun-facts').innerHTML = [
+  {icon:'🌍',title:'Around the World',value:(totalDistance/earthCircum).toFixed(1)+'×',sub:`${formatNum(Math.round(totalDistance))} km total`},
+  {icon:'⏱️',title:'Time in the Air',value:Math.round(totalHours)+'h',sub:`That's ${Math.round(totalHours/24)} full days`},
+  {icon:'📅',title:'Busiest Year',value:busiestYear[0],sub:`${busiestYear[1]} flights`},
+  {icon:'✈️',title:'Longest Flight',value:`${longestFlight.from} → ${longestFlight.to}`,sub:`${formatNum(Math.round(longestFlight.distance))} km`},
+  {icon:'🔄',title:'Most Frequent Route',value:topRoute[0],sub:`${topRoute[1]} times`},
+  {icon:'🏷️',title:'Unique Aircraft',value:uniqueRegs.size,sub:`${uniqueAircraft.length} different types`},
+].map(f => `<div class="fact-card">
+  <div class="fact-icon">${f.icon}</div>
+  <div class="fact-content">
+    <h4>${f.title}</h4>
+    <p>${f.value}</p>
+    <span class="fact-sub">${f.sub}</span>
+  </div>
+</div>`).join('');
+
+// ===================== RENDER COUNTRIES =====================
+const sortedCountries = Object.entries(countriesVisited).sort((a,b)=>b[1].count-a[1].count);
+document.getElementById('countries-subtitle').textContent = `${sortedCountries.length} countries across ${flights.length} flights`;
+document.getElementById('countries-grid').innerHTML = sortedCountries.map(([name,data]) =>
+  `<div class="country-chip"><span class="flag">${data.flag}</span>${name}<span class="count">${data.count}</span></div>`
+).join('');
+
+// ===================== RENDER CHARTS =====================
+const chartColors = ['#0071e3','#5e5ce6','#bf5af2','#ff375f','#ff9f0a','#30d158','#64d2ff','#ac8e68','#ff6482','#5ac8fa','#ffd60a','#34c759'];
+
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif";
+Chart.defaults.font.size = 12;
+Chart.defaults.plugins.legend.display = false;
+
+// Flights by year
+new Chart(document.getElementById('chart-years'), {
+  type: 'bar',
+  data: {
+    labels: yearCounts.map(y=>y[0]),
+    datasets: [{
+      data: yearCounts.map(y=>y[1]),
+      backgroundColor: yearCounts.map((_,i) => chartColors[i % chartColors.length]),
+      borderRadius: 6, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    scales: { y:{beginAtZero:true,grid:{display:false},ticks:{stepSize:10}}, x:{grid:{display:false}} },
+    plugins:{tooltip:{callbacks:{label:c=>c.raw+' flights'}}}
+  }
+});
+
+// Top airlines
+const topAirlines = uniqueAirlines.slice(0,10);
+new Chart(document.getElementById('chart-airlines'), {
+  type: 'bar',
+  data: {
+    labels: topAirlines.map(a=>a[0]),
+    datasets: [{
+      data: topAirlines.map(a=>a[1]),
+      backgroundColor: topAirlines.map((_,i) => chartColors[i % chartColors.length]),
+      borderRadius: 6, borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: true,
+    scales: { x:{beginAtZero:true,grid:{display:false}}, y:{grid:{display:false}} },
+    plugins:{tooltip:{callbacks:{label:c=>c.raw+' flights'}}}
+  }
+});
+
+// Top airports
+const topAirportsList = airportCounts.slice(0,10);
+new Chart(document.getElementById('chart-airports'), {
+  type: 'bar',
+  data: {
+    labels: topAirportsList.map(a=>a[0]),
+    datasets: [{
+      data: topAirportsList.map(a=>a[1]),
+      backgroundColor: topAirportsList.map((_,i) => chartColors[i % chartColors.length]),
+      borderRadius: 6, borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: true,
+    scales: { x:{beginAtZero:true,grid:{display:false}}, y:{grid:{display:false}} },
+    plugins:{tooltip:{callbacks:{label:c=>c.raw+' appearances'}}}
+  }
+});
+
+// Aircraft types (top 10)
+const topAircraftList = uniqueAircraft.slice(0,10);
+new Chart(document.getElementById('chart-aircraft'), {
+  type: 'doughnut',
+  data: {
+    labels: topAircraftList.map(a=>a[0]),
+    datasets: [{
+      data: topAircraftList.map(a=>a[1]),
+      backgroundColor: topAircraftList.map((_,i) => chartColors[i % chartColors.length]),
+      borderWidth: 2, borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, cutout: '55%',
+    plugins:{ legend:{display:true,position:'bottom',labels:{boxWidth:12,padding:8,font:{size:11}}} }
+  }
+});
+
+// ===================== AIRCRAFT COLLECTION =====================
+document.getElementById('aircraft-grid').innerHTML = uniqueAircraft.map(([type,cnt]) =>
+  `<div class="aircraft-card"><div class="type">${type}</div><div class="count-badge">${cnt} flight${cnt>1?'s':''}</div></div>`
+).join('');
+
+// ===================== FLIGHTS TABLE =====================
+const PAGE_SIZE = 25;
+let currentPage = 1;
+let filteredFlights = [...flights].reverse();
+let sortField = null;
+let sortAsc = true;
+
+function renderTable() {
+  const start = (currentPage-1)*PAGE_SIZE;
+  const page = filteredFlights.slice(start, start+PAGE_SIZE);
+  document.getElementById('flights-tbody').innerHTML = page.map(f => {
+    const fromCode = airports[f.from]?.code || '';
+    const toCode = airports[f.to]?.code || '';
+    return `<tr>
+      <td style="color:var(--text2);font-size:12px">${f.id}</td>
+      <td style="white-space:nowrap">${formatDate(f.date)}</td>
+      <td><div class="route-cell">${f.from} <span class="route-arrow">→</span> ${f.to}</div></td>
+      <td><span class="airline-badge">${f.airline}</span></td>
+      <td>${f.aircraft}</td>
+      <td style="font-family:monospace;font-size:12px;color:var(--text2)">${f.reg||'—'}</td>
+      <td style="white-space:nowrap">${f.distance?formatNum(Math.round(f.distance))+' km':'—'}</td>
+    </tr>`;
+  }).join('');
+
+  const totalPages = Math.ceil(filteredFlights.length/PAGE_SIZE);
+  document.getElementById('pagination').innerHTML = `
+    <button ${currentPage<=1?'disabled':''} onclick="currentPage--;renderTable()">Previous</button>
+    <span class="page-info">${currentPage} of ${totalPages} (${filteredFlights.length} flights)</span>
+    <button ${currentPage>=totalPages?'disabled':''} onclick="currentPage++;renderTable()">Next</button>
+  `;
+}
+
+// Populate filters
+const yearOptions = [...new Set(flights.map(f=>getYear(f.date)).filter(Boolean))].sort((a,b)=>b-a);
+const yearSelect = document.getElementById('filter-year');
+yearOptions.forEach(y => { const o=document.createElement('option'); o.value=y; o.textContent=y; yearSelect.appendChild(o); });
+
+const airlineOptions = uniqueAirlines.map(a=>a[0]);
+const airlineSelect = document.getElementById('filter-airline');
+airlineOptions.forEach(a => { const o=document.createElement('option'); o.value=a; o.textContent=a; airlineSelect.appendChild(o); });
+
+function applyFilters() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const year = document.getElementById('filter-year').value;
+  const airline = document.getElementById('filter-airline').value;
+  filteredFlights = [...flights].reverse().filter(f => {
+    if (year && getYear(f.date) != year) return false;
+    if (airline && f.airline !== airline) return false;
+    if (search) {
+      const s = [f.from,f.to,f.airline,f.aircraft,f.reg,formatDate(f.date)].join(' ').toLowerCase();
+      if (!s.includes(search)) return false;
+    }
+    return true;
+  });
+  currentPage = 1;
+  renderTable();
+}
+
+document.getElementById('search').addEventListener('input', applyFilters);
+document.getElementById('filter-year').addEventListener('change', applyFilters);
+document.getElementById('filter-airline').addEventListener('change', applyFilters);
+
+// Column sorting
+document.querySelectorAll('thead th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const field = th.dataset.sort;
+    if (sortField===field) sortAsc=!sortAsc; else { sortField=field; sortAsc=true; }
+    document.querySelectorAll('thead th').forEach(t=>t.classList.remove('sorted'));
+    th.classList.add('sorted');
+    filteredFlights.sort((a,b) => {
+      let va,vb;
+      switch(field) {
+        case 'id': va=a.id;vb=b.id;break;
+        case 'date': va=a.date||'';vb=b.date||'';break;
+        case 'route': va=a.from;vb=b.from;break;
+        case 'airline': va=a.airline;vb=b.airline;break;
+        case 'aircraft': va=a.aircraft;vb=b.aircraft;break;
+        case 'reg': va=a.reg||'';vb=b.reg||'';break;
+        case 'distance': va=a.distance;vb=b.distance;break;
+      }
+      if (typeof va==='number') return sortAsc?va-vb:vb-va;
+      return sortAsc?String(va).localeCompare(String(vb)):String(vb).localeCompare(String(va));
+    });
+    renderTable();
+  });
+});
+
+renderTable();
+
+// Tooltip style
+const style = document.createElement('style');
+style.textContent = `.custom-tooltip{background:white!important;color:#1d1d1f!important;border:none!important;border-radius:8px!important;box-shadow:0 4px 16px rgba(0,0,0,0.15)!important;padding:8px 12px!important;font-size:13px!important;}.custom-tooltip::before{display:none!important;}`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
